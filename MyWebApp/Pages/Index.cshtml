@@ -1,0 +1,45 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<div class="jumbotron text-center bg-light p-5 rounded shadow-sm">
+    <h1 class="display-4">Welcome to Our Web App!</h1>
+    <p class="lead">This is our new and improved homepage, built with .NET and automatically deployed by Azure Pipelines.</p>
+    <hr class="my-4">
+    <p>@Model.PageLoadMessage</p> <a asp-page="/Products" class="btn btn-primary btn-lg">View Products</a>
+</div>
+
+<div class="container mt-5">
+    <div class="row text-center">
+        
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">About Us</h5>
+                    <p class="card-text">Learn more about our team and our mission.</p>
+                    <a asp-page="/About" class="btn btn-outline-primary mt-auto">Go to About</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Privacy Policy</h5>
+                    <p class="card-text">Read our official privacy policy and terms of service.</p>
+                    <a asp-page="/Privacy" class="btn btn-outline-primary mt-auto">Read Policy</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">View on Azure Repos</h5>
+                    <p class="card-text">Check out the source code that runs this website.</p>
+                    <a href="https://dev.azure.com/..." class="btn btn-outline-secondary mt-auto" target="_blank">See Code</a>
+                </div>
+            </div>
+        </div>

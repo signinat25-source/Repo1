@@ -1,0 +1,186 @@
+trigger:
+  branches:
+    include:
+      - 'test_code_snippet' # Make sure this is your branch name
+      - WebApp_Modification
+      - main
+
+pool:
+  vmImage: 'windows-latest'
+
+variables:
+  buildConfiguration: 'Release'
+
+jobs:
+- job: Build
+  displayName: "Build and Publish .NET App"
+  steps:
+  - checkout: self
+    persistCredentials: true
+
+  - task: DotNetCoreCLI@2
+    displayName: 'Restore packages'
+    inputs:
+      command: 'restore'
+      projects: '**/*.csproj'
+
+  - task: DotNetCoreCLI@2
+    displayName: 'Build project'
+    inputs:
+      command: 'build'
+      projects: '**/*.csproj' 
+      arguments: '--configuration $(buildConfiguration)'
+
+  - task: DotNetCoreCLI@2
+    displayName: 'Publish project'
+    inputs:
+      command: 'publish'
+      publishWebProjects: true
+      arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)'
+      zipAfterPublish: true
+
+  - task: PublishBuildArtifacts@1
+    displayName: 'Publish artifacts'
+    inputs:
+      pathToPublish: '$(Build.ArtifactStagingDirectory)'
+      artifactName: 'drop'
+
+- job: AnalyzeFailure
+  displayName: 'Analyze Pipeline Failure'
+  dependsOn: Build
+  condition: failed()
+
+  steps:
+  - powershell: |
+      try {
+        $functionUrlWithKey = "https://func-devops-bedgghg4h6d5chdv.koreacentral-01.azurewebsites.net/api/FoundryFunction?code=WdC_fHa6NqkcU3pT0zuVvMjOO7_tpt6nYYqBnfQuHBp4AzFuYW2RUw=="
+        
+        # 1. Get the failed task
+        $timelineApiUrl = "$(System.TeamFoundationCollectionUri)$(System.TeamProject)/_apis/build/builds/$(Build.BuildId)/timeline?api-version=7.0"
+        $headers = @{ "Authorization" = "Bearer $(System.AccessToken)" }
+        Write-Host "Fetching timeline from API..."
+        $timeline = Invoke-RestMethod -Uri $timelineApiUrl -Method Get -Headers $headers
+        $failedTask = $timeline.records | Where-Object { $_.result -eq 'failed' } | Select-Object -First 1
+        $taskName = $failedTask.name
+        
+        Write-Host "Failed task: $taskName. Fetching full log..."
+
+        # 2. Get the full log and extract all error lines
+        $logUrl = $failedTask.log.url
+        $fullLog = ""
+        $errorBlock = ""
+
+        if ($logUrl) {
+            $fullLog = Invoke-RestMethod -Uri $logUrl -Headers $headers -ContentType 'text/plain'
+            $allErrorLines = ($fullLog -split "`n") | Select-String -Pattern '(\.cs\(\d+,\d+\): error )'
+            
+            # --- NEW: Clean the error block ---
+            # This removes all the extra noise (timestamps, log prefixes, project paths)
+            # so we get a clean error message.
+            $cleanErrorBlock = ($allErrorLines | ForEach-Object {
+                $_ -replace '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d+Z ##\[error\]' , '' `
+                   -replace ' \[D:\\a\\\d+\\\s\\.+\.csproj\]$' , '' `
+                   -replace 'D:\\a\\\d+\\\s\\' , ''
+            }) -join "`n"
+            
+            if ([string]::IsNullOrEmpty($cleanErrorBlock)) {
+                $errorBlock = $failedTask.issues[0].message
+            } else {
+                $errorBlock = $cleanErrorBlock
+            }
+        } else {
+             $errorBlock = $failedTask.issues[0].message
+        }
+        
+        Write-Host "Cleaned Errors: $errorBlock"
+
+        # 3. Check for C# error vs. Pipeline error
+        $contextSnippet = ""
+        $promptForAI = ""
+        $filePath = ""
+        $startLine = 0
+        $endLine = 0
+
+        # --- NEW: Improved Regex ---
+        # This regex now looks for a path that does NOT start with ##
+        $regex = '([^\s#]+\.cs)\((\d+),(\d+)\): error'
+        $match = $errorBlock | Select-String -Pattern $regex -ErrorAction SilentlyContinue
+
+        if ($match) {
+            # --- IT'S A C# CODE ERROR ---
+            Write-Host "C# code error detected."
+            $filePath = $match.Matches[0].Groups[1].Value
+            $lineNum = [int]$match.Matches[0].Groups[2].Value
+            $fullPathOnAgent = Join-Path -Path "$(Build.SourcesDirectory)" -ChildPath $filePath
+            
+            Write-Host "Error found in file: $fullPathOnAgent at line $lineNum"
+
+            if (Test-Path $fullPathOnAgent) {
+                $fileContent = Get-Content -Path $fullPathOnAgent
+                $startLine = [Math]::Max(0, $lineNum - 6)
+                $endLine = [Math]::Min($fileContent.Length - 1, $lineNum + 3)
+                $snippet = $fileContent[$startLine..$endLine] -join "`n"
+                $contextSnippet = "````csharp`n$snippet`n````"
+                
+                $promptForAI = "You are a DevOps expert. Analyze the C# build errors below. Here is the code snippet that failed. Provide an explanation and the **corrected C# code block**.`n`n**Errors:**`n$errorBlock`n`n**Code Snippet (from $filePath, lines $($startLine + 1) to $($endLine + 1)):**`n$contextSnippet"
+            } else {
+                Write-Host "Could not find file at path: $fullPathOnAgent. Sending error without code snippet."
+                $promptForAI = "You are a DevOps expert. Analyze the C# build errors below. I could not read the source file. Provide an explanation and a *potential* fix based on the error messages alone.`n`n**Errors:**`n$errorBlock"
+            }
+        } else {
+            # --- IT'S A PIPELINE ERROR ---
+            Write-Host "Pipeline configuration error detected. Reading azure-pipelines.yml"
+            $yamlPath = "$(Build.SourcesDirectory)/azure-pipelines.yml"
+            
+            if (Test-Path $yamlPath) {
+                $yamlFile = Get-Content -Path $yamlPath | Out-String
+                $contextSnippet = "````yaml`n$yamlFile`n````"
+                $promptForAI = "You are a DevOps expert. A pipeline task failed. Analyze the error and the entire `azure-pipelines.yml` file. Provide an explanation and the **corrected YAML snippet** for the failing task.`n`n**Error:**`n$errorBlock`n`n**Full azure-pipelines.yml:**`n$contextSnippet"
+            } else {
+                Write-Host "Could not find YAML file. Sending error message only."
+                $promptForAI = "You are a DevOps expert. A pipeline task failed. Analyze the error and suggest a fix. I was unable to read the azure-pipelines.yml file.`n`n**Error:**`n$errorBlock"
+            }
+        }
+
+        # 4. Call the AI
+        $body = @{
+          Prompt = $promptForAI
+        } | ConvertTo-Json
+        Write-Host "Sending failure details and context to AI analyzer..."
+        $response = Invoke-RestMethod -Uri $functionUrlWithKey -Method Post -Body $body -ContentType "application/json"
+        $aiExplanation = $response.explanation
+
+        # 5. Create the Markdown Report
+        $mdContent = "# 🚨 AI Pipeline Failure Analysis`n`n"
+        $mdContent += "---`n`n"
+        $mdContent += "## 1. The Error(s)`n`n"
+        $mdContent += "The task **$taskName** failed with the following errors:`n`n"
+        $mdContent += "`````n$errorBlock`n`````n`n"
+        
+        if ($contextSnippet) {
+             $mdContent += "---`n`n"
+             if ($match) {
+                $mdContent += "## 2. Relevant Code Snippet (from $filePath, lines $($startLine + 1) to $($endLine + 1))`n`n"
+             } else {
+                $mdContent += "## 2. Pipeline Configuration (`azure-pipelines.yml`)`n`n"
+             }
+             $mdContent += "$contextSnippet`n`n"
+        }
+
+        $mdContent += "---`n`n"
+        $mdContent += "## 3. AI Explanation and Suggestion`n`n"
+        $mdContent += $aiExplanation
+
+        # 6. Save and Upload the Report
+        $mdFile = "$(Agent.TempDirectory)\ai-analysis-$(Build.BuildId).md"
+        Set-Content -Path $mdFile -Value $mdContent -Encoding UTF8
+        Write-Host "Markdown report generated at $mdFile"
+        Write-Host "##vso[task.uploadsummary]$mdFile"
+
+      } catch {
+        Write-Host "An error occurred during the failure analysis." -ForegroundColor Red
+        Write-Host $_.Exception.Message
+      }
+    displayName: 'Get Error, Send to AI, and Publish Report'
+    env:
+      System.AccessToken: $(System.AccessToken)

@@ -1,0 +1,15 @@
+@page
+@model MyWebApp.Pages.ProductsModel
+@{
+    ViewData["Title"] = "Our Products";
+}
+
+<h1>Our Products</h1>
+<p>Here is a list of our available products:</p>
+
+<ul>
+    @foreach (var product in Model.ProductNames)
+    {
+        <li>@product</li>
+    }
+</ul>
