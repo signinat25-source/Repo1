@@ -9,7 +9,6 @@ pool:
 variables:
   buildConfiguration: 'Release'
   webAppName: 'pipeline-error-testing-app23'
-  serviceConnection: 'Azure-Subscription-Connection'
   resourceGroupName: 'resource-group'
   
 
@@ -48,31 +47,3 @@ stages:
       inputs:
         pathToPublish: '$(Build.ArtifactsDirectory)'
         artifactName: 'drop'
-
-# -----------------------------------------------------------------
-# STAGE 2: CD (Deploy to Production)
-# -----------------------------------------------------------------
-- stage: Deploy_Production
-  displayName: 'Deploy to Production Environment'
-  dependsOn: Build
-  condition: succeeded()
-  jobs:
-  - job: Deploy_Web_App
-    displayName: 'Deploy Web App to Production'
-    steps:
-      - task: DownloadBuildArtifacts@1
-        displayName: 'Download Artifact from Build'
-        inputs:
-          buildType: 'current'
-          downloadType: 'single'
-          artifactName: 'drop'
-          downloadPath: '$(System.ArtifactsDirectory)'
-      - task: AzureWebApp@1
-        displayName: 'Deploy to Azure App Service'
-        inputs:
-          azureSubscription: $(serviceConnection)
-          appType: 'webAppWindows'
-          appName: $(webAppName)
-          resourceGroupName: $(resourceGroupName)
-          package: '$(System.ArtifactsDirectory)/drop/**/*.zip'
-          deployToSlotOrAppServiceEnv: false
