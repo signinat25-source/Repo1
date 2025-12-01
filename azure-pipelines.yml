@@ -8,7 +8,7 @@ pool:
 
 variables:
   buildConfiguration: 'Release'
-  webAppName: 'pipeline-error-testing-app23'
+  webAppName: 'pipeline-error-testing-app2'
   resourceGroupName: 'resource-group'
   
 
