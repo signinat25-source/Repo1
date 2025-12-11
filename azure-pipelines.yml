@@ -27,7 +27,7 @@ stages:
     - task: DotNetCoreCLI@2
       displayName: 'Restore packages'
       inputs:
-        command: 'restore'
+        command: 'restoree'
         projects: '**/*.csproj'
     - task: DotNetCoreCLI@2
       displayName: 'Build project'
