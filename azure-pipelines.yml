@@ -14,7 +14,7 @@ variables:
 
 stages:
 # -----------------------------------------------------------------
-# STAGE 1: CI (Build) - Set to fail
+# STAGE 1: CI (Build)
 # -----------------------------------------------------------------
 - stage: Build
   displayName: 'Build Stage (CI)'
