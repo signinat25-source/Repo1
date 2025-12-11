@@ -2,12 +2,13 @@ trigger:
   branches:
     include:
       - main
+      - master
 pool:
   vmImage: 'windows-latest'
 
 variables:
   buildConfiguration: 'Release'
-  webAppName: 'pipeline-error-testing-app2'
+  webAppName: 'pipeline-error-testing-app'
   resourceGroupName: 'resource-group'
   
 
@@ -31,7 +32,7 @@ stages:
     - task: DotNetCoreCLI@2
       displayName: 'Build project'
       inputs:
-        command: 'builds'
+        command: 'build'
         projects: '**/*.csproj'
         arguments: '--configuration $(buildConfiguration)'
     - task: DotNetCoreCLI@2
@@ -44,5 +45,5 @@ stages:
     - task: PublishBuildArtifacts@1
       displayName: 'Publish Artifact'
       inputs:
-        pathToPublish: '$'
+        pathToPublish: '$(Build.ArtifactsDirectory)'
         artifactName: 'drop'
