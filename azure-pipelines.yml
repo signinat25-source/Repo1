@@ -2,6 +2,7 @@ trigger:
   branches:
     include:
     - main
+    - master
 
 pool:
   vmImage: 'windows-latest'
@@ -12,9 +13,6 @@ variables:
   resourceGroupName: 'resource-group'
 
 stages:
-# ----------------------------------------------------------------
-# STAGE 1: CI (Build)
-# -----------------------------------------------------------------
 - stage: Build
   displayName: 'Build Stage (CI)'
   jobs:
@@ -24,24 +22,27 @@ stages:
     - checkout: self
       persistCredentials: true
 
-    # [ADDED] Step 1: Initialize CodeQL (The "Watcher")
-    # Must run BEFORE any build/compile steps.
+    # [STEP 1] Initialize CodeQL
+    # Sets up the sensors. Must be before the build.
     - task: AdvancedSecurity-Codeql-Init@1
       displayName: 'Init CodeQL'
       inputs:
-        languages: 'csharp' 
+        languages: 'csharp'
 
-    # [ADDED] Step 2: Dependency Scanning (Optional but recommended)
-    # Checks your packages (NuGet) for known vulnerabilities.
-    - task: AdvancedSecurity-Dependency-Scanning@1
-      displayName: 'Dependency Scanning'
-
+    # [STEP 2] Restore Packages
+    # We moved this UP. It downloads the vulnerable NewtonSoft package.
     - task: DotNetCoreCLI@2
       displayName: 'Restore packages'
       inputs:
-        command: 'restore' # Fixed typo: was 'restoree'
+        command: 'restore'
         projects: '**/*.csproj'
 
+    # [STEP 3] Dependency Scanning
+    # MOVED HERE. Now it can see the 'project.assets.json' created by the restore step.
+    - task: AdvancedSecurity-Dependency-Scanning@1
+      displayName: 'Dependency Scanning'
+
+    # [STEP 4] Build
     - task: DotNetCoreCLI@2
       displayName: 'Build project'
       inputs:
@@ -49,8 +50,8 @@ stages:
         projects: '**/*.csproj'
         arguments: '--configuration $(buildConfiguration)'
 
-    # [ADDED] Step 3: Analyze (The "Report")
-    # Must run AFTER the build is finished.
+    # [STEP 5] Analyze CodeQL
+    # Finalizes the CodeQL report.
     - task: AdvancedSecurity-Codeql-Analyze@1
       displayName: 'Analyze CodeQL'
 
