@@ -1,11 +1,9 @@
-using Microsoft.Owin;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
-var context = new OwinContext();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
