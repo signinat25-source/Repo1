@@ -1,8 +1,9 @@
 trigger:
   branches:
     include:
-      - main
-      - master
+    - main
+    - master
+
 pool:
   vmImage: 'windows-latest'
 
@@ -10,7 +11,6 @@ variables:
   buildConfiguration: 'Release'
   webAppName: 'pipeline-error-testing-app'
   resourceGroupName: 'resource-group'
-  
 
 stages:
 # ----------------------------------------------------------------
@@ -24,17 +24,37 @@ stages:
     steps:
     - checkout: self
       persistCredentials: true
+
+    # [ADDED] Step 1: Initialize CodeQL (The "Watcher")
+    # Must run BEFORE any build/compile steps.
+    - task: AdvancedSecurity-Codeql-Init@1
+      displayName: 'Init CodeQL'
+      inputs:
+        languages: 'csharp' 
+
+    # [ADDED] Step 2: Dependency Scanning (Optional but recommended)
+    # Checks your packages (NuGet) for known vulnerabilities.
+    - task: AdvancedSecurity-Dependency-Scanning@1
+      displayName: 'Dependency Scanning'
+
     - task: DotNetCoreCLI@2
       displayName: 'Restore packages'
       inputs:
-        command: 'restoree'
+        command: 'restore' # Fixed typo: was 'restoree'
         projects: '**/*.csproj'
+
     - task: DotNetCoreCLI@2
       displayName: 'Build project'
       inputs:
         command: 'build'
         projects: '**/*.csproj'
         arguments: '--configuration $(buildConfiguration)'
+
+    # [ADDED] Step 3: Analyze (The "Report")
+    # Must run AFTER the build is finished.
+    - task: AdvancedSecurity-Codeql-Analyze@1
+      displayName: 'Analyze CodeQL'
+
     - task: DotNetCoreCLI@2
       displayName: 'Publish project'
       inputs:
@@ -42,6 +62,7 @@ stages:
         publishWebProjects: true
         arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactsDirectory)'
         zipAfterPublish: true
+
     - task: PublishBuildArtifacts@1
       displayName: 'Publish Artifact'
       inputs:
