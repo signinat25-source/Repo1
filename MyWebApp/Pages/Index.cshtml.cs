@@ -17,5 +17,12 @@ public class IndexModel : PageModel
     public void OnGet()
     {
         PageLoadMessage = $"This page was loaded on {DateTime.Now.ToString("f")}";
+        double totalAmount = 100.00;
+        double discount = 100.00;
+    
+        if (totalAmount - discount == 0.0d) 
+        {
+            Console.WriteLine("Balance is zero.");
+        }
     }
 }
