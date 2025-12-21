@@ -27,6 +27,8 @@ namespace MyWebApp.Pages
             // ❌ Unsafe: concatenation of untrusted input into SQL
             var query = "SELECT * FROM Products WHERE Name LIKE '%" + (search ?? "") + "%'";
 
+            var unsafeQuery2 = "SELECT * FROM Products WHERE Description LIKE '%" + (search ?? "") + "%'";
+
             using var cmd = new SqlCommand(query, conn);
             using var reader = cmd.ExecuteReader();
         }
