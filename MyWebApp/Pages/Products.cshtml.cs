@@ -1,7 +1,6 @@
-
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Data.SqlClient; // ✅ switched to Microsoft.Data.SqlClient
+using Microsoft.Data.SqlClient;
 
 namespace MyWebApp.Pages
 {
@@ -9,26 +8,19 @@ namespace MyWebApp.Pages
     {
         public List<string> ProductNames { get; set; } = new();
 
-        public void OnGet([FromQuery] string? search)
+        public void OnGet()
         {
-            ProductNames = new List<string>
-            {
-                "Product A (Blue)",
-                "Product B (Red)",
-                "Product C (Green)"
-            };
+            ProductNames = new() { "Product A (Blue)", "Product B (Red)", "Product C (Green)" };
 
-            // 🚩 INTENTIONAL VULNERABILITY FOR CODEQL (SQL Injection)
-            var connString = "Server=localhost;Database=TestDb;Trusted_Connection=True;";
-
+            var connString = "Server=localhost;Database=TestDb;Trusted_Connection=True;Encrypt=false;"; // keep insecure for previous alert
             using var conn = new SqlConnection(connString);
             conn.Open();
 
-            // ❌ Unsafe: concatenation of untrusted input into SQL
-            var query = "SELECT * FROM Products WHERE Name LIKE '%" + (search ?? "") + "%'";
+            // 🚩 NEW explicit untrusted source
+            var search = HttpContext.Request.Query["search"].ToString();
 
-            var unsafeQuery2 = "SELECT * FROM Products WHERE Description LIKE '%" + (search ?? "") + "%'";
-
+            // 🚩 INTENTIONAL SQL INJECTION (new sink & line)
+            var query = "SELECT * FROM Products WHERE Name LIKE '%" + search + "%'";
             using var cmd = new SqlCommand(query, conn);
             using var reader = cmd.ExecuteReader();
         }
