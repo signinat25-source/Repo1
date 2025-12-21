@@ -23,7 +23,7 @@ stages:
       persistCredentials: true
 
     # [STEP 1] Initialize CodeQL
-    # Sets up the sensors. Must be before the build.
+    # Sets up the sensors. Must be before the build
     - task: AdvancedSecurity-Codeql-Init@1
       displayName: 'Init CodeQL'
       inputs:
