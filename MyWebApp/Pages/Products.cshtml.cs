@@ -9,13 +9,17 @@ namespace MyWebApp.Pages
 
         public void OnGet()
         {
-            // In a real app, this would be a database call
-            ProductNames = new List<string>
-            {
-                "Product A (Blue)",
-                "Product B (Red)",
-                "Product C (Green)"
-            };
+            var connectionString = "Server=localhost;Database=TestDb;User Id=sa;Password=Password123;";
+
+        using (SqlConnection connection = new SqlConnection(connectionString))
+        {
+            connection.Open();
+
+            string query = "SELECT * FROM Users WHERE Username = '" + userInput + "'";
+
+            SqlCommand command = new SqlCommand(query, connection);
+            command.ExecuteReader();
+        }
         }
     }
 }
