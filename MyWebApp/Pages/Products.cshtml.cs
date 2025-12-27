@@ -9,7 +9,7 @@ namespace MyWebApp.Pages
         // This is our "database" for now
         public List<string> ProductNames { get; set; }
 
-        public void OnGet()
+        public void OnGet(string userInput)
         {
             var connectionString = "Server=localhost;Database=TestDb;User Id=sa;Password=Password123;";
 
