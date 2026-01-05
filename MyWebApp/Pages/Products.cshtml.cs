@@ -13,7 +13,7 @@ namespace MyWebApp.Pages
         {
             var connectionString = "Server=localhost;Database=TestDb;User Id=sa;Password=Password123;";
 
-        using (SqlConnection connection = new SqlConnection(connectionString))
+        using (SqlConnection connection = new SqlConnection(connectionString + ";Encrypt=true;")) // Enforce encryption in SQL connection string
         {
             connection.Open();
 
